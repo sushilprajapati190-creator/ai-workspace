@@ -42,11 +42,16 @@ Build LocalForge AI: an autonomous, local-first AI software engineering workspac
 - Backend tests: 18/18 pass (`/app/backend/tests/backend_test.py`). Frontend flows confirmed by testing agent.
 
 ## Backlog / Next (P1/P2)
-- P1: Screenshot→code + Visual QA (needs a local vision model; vision detection already implemented).
-- P1: Self-healing build loop + real test-runner wiring (activates with Ollama + a bound project).
-- P2: Safe checkpoint rollback UI + protected-files approval dialog.
+- P1: Real LLM auto-patch application in the self-heal loop (currently generates a fix suggestion + saves to debug memory; deterministic patching needs Ollama online).
 - P2: Qdrant-backed RAG (currently local term-overlap search).
-- P2: Deployment assistant + full documentation generator export.
+- P2: Deployment assistant + full documentation-export bundle.
+
+## Iteration 2 — Added Features (verified 25/25 backend, all frontend flows)
+- **Screenshot → Code (vision):** `POST /api/vision/screenshot-to-code` — validates image (MIME/magic/size), detects a local vision-capable model; honestly returns "no vision model / Ollama offline + setup" when unavailable (never fakes code). Frontend `ScreenshotView` with dropzone + Monaco result.
+- **Self-Healing Builds:** `POST /api/projects/{id}/heal` — auto-detects build command, runs the REAL build, classifies errors, checks debug memory, and (with Ollama) generates fixes up to 5 attempts; honestly BLOCKS with "Start Ollama" when offline. `GET /build-command` for detection.
+- **Checkpoint Rollback:** `POST /api/projects/{id}/checkpoint`, `GET /checkpoints`, `POST /rollback/{cid}` — real file snapshots to `.localforge/checkpoints/`, restore respects protected files. Verified full apply→rollback cycle restores content.
+- **One-Click Improve:** `GET /api/projects/{id}/improve` (severity-categorized audit + health), `POST /improve/apply` — creates a checkpoint then deterministically strips stray console.log/debug/info (reversible). Frontend `BuildHealView` hosts all three ops.
+- Bug fixed by testing agent: Pydantic v2 `str = None` → `str | None = None` on VisionReq/HealReq/AgentReq (null payloads were 422ing).
 
 ## Notes
 - Ollama offline in cloud is EXPECTED and correct; blocked code-generation is honest, not a bug.

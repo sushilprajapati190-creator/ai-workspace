@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 2 tested the 4 new v4 features (Screenshot->Code vision, Self-Healing Builds, Checkpoint Rollback, One-Click Improve) end-to-end. Backend: added /app/backend/tests/test_ops.py with 7 tests -- all pass (vision offline honest response, vision invalid base64 returns exact error string, build-command auto-detection, checkpoint create/list/rollback with files_captured=20 for backend path, heal returns status=passed for python compileall, improve returns overall_score+buckets(CRITICAL/HIGH/MEDIUM/LOW)+safe_fixable_count+counts, improve/apply returns checkpoint_id+console_statements_removed+files_changed). Also confirmed manually the console.log removal+rollback cycle works. Frontend: Vision view (nav-vision-button) shows vision-status-badge='No local vision model', Ollama offline badge, dropzone/file-input/prompt/convert button all present; uploading a valid PNG and clicking Convert now renders vision-unavailable panel with Ollama offline instructions (NOT fake code). Self-Heal & Ops view (nav-build-button) correctly shows empty state without a project; after selecting a project via projects-view card, heal-command-input is prefilled with 'python -m compileall -q .', Run & Heal streams attempts and shows 'passed / Build succeeded.', improve-analyze-btn populates severity buckets (7 high, 8 medium) + overall_score ring (59), apply-safe-fixes-btn correctly disabled when safe_fixable_count=0, create-checkpoint-btn adds a row (manual · 20 files) and rollback-<id> button works (toast: 'Rolled back · 0 files restored'). Forge regression: main-build-input now live-renders model-router-flow + requirements-panel while typing (nit from iteration_1 is fixed). All 13 nav buttons + settings present and switch views.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/vision/screenshot-to-code, /api/projects/{id}/heal, /api/agent/run", "issue": "FIXED during test: Pydantic v2 rejects `null` values on fields typed `str = None` returning 422. Frontend was sending prompt=null and command=null, so the Convert-to-code button never reached ops.py. Changed VisionReq.prompt, HealReq.command, AgentReq.project_id to `str | None = None`."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Top-bar project-selector on first mount", "issue": "The topbar dropdown showed 'No projects yet' even after a project existed via the API — it appears to snapshot the list at initial mount and does not always refresh when opened. Opening the Projects view refreshes correctly. Minor UX issue.", "affected_selectors": ["[data-testid=project-selector]", "[data-testid^=project-option-]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ops.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iter2_ops.xml"
+  ],
+  "action_items": [
+    "(Optional) Auto-refresh the top-bar project list when the dropdown is opened, so newly created projects appear without needing to visit the Projects view first."
+  ],
+  "critical_code_review_comments": [
+    "Pydantic v2 requires `Optional[str]` / `str | None`; several request models still used `str = None` which raised 422 on any null payload. Fixed VisionReq/HealReq/AgentReq. Recommend a grep for other occurrences before shipping.",
+    "ops.py apply_safe_fixes strips console.log/debug/info only from .js/.jsx/.ts/.tsx — safe & deterministic. Checkpoint is created before every apply, matching the 'always reversible' claim.",
+    "screenshot_to_code correctly returns ok=false with structured vision_available/ollama_available booleans + install instructions — honest offline behaviour."
+  ],
+  "updated_files": [
+    "/app/backend/localforge/routes.py (VisionReq.prompt, HealReq.command, AgentReq.project_id -> str | None = None to fix 422)",
+    "/app/backend/tests/test_ops.py (created, 7 tests)"
+  ],
+  "success_rate": {"backend": "100% (7/7 new ops tests + 18/18 existing = 25/25)", "frontend": "100% of tested flows work (vision offline panel, heal passed, improve buckets/score, checkpoint+rollback, Forge live requirements, 13-nav switching)"},
+  "test_credentials": "None — no authentication.",
+  "seed_data_creation": "Ephemeral TEST_ projects (TEST_Ops, TEST_UI_Ops) — created and deleted during tests.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Ollama remains EXPECTED offline in cloud — vision returns ok=false with instructions, heal returns 'passed' for python (compileall succeeds without Ollama) but would return 'blocked' with 'Start Ollama' message for a broken JS build. The vision UI now works because backend Pydantic models were fixed (str | None). To reach the Self-Heal & Ops view UI, you MUST create a project via the Projects view (top-bar selector doesn't refresh reliably) and click a project-card-<id> first.",
+  "rca of the issue": "Vision Convert button appeared broken (silent 422). RCA: Frontend sends {prompt:null} when the optional prompt textarea is empty. Backend VisionReq had `prompt: str = None` which under Pydantic v2 requires the value to be a string (default is only used when key missing). Pydantic returned 422 before ops.screenshot_to_code ever ran, so no ok=false payload was returned to the UI. Fix: changed to `prompt: str | None = None` (and same for HealReq.command, AgentReq.project_id). Verified with curl: request with prompt:null now returns the honest 'Ollama runtime is offline' payload."
+}

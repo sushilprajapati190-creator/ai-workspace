@@ -44,6 +44,15 @@ export const api = {
 
   agentRun: (body) => http.post("/agent/run", body).then((r) => r.data),
   agentRuns: () => http.get("/agent/runs").then((r) => r.data),
+
+  createCheckpoint: (id, label) => http.post(`/projects/${id}/checkpoint`, null, { params: { label } }).then((r) => r.data),
+  checkpoints: (id) => http.get(`/projects/${id}/checkpoints`).then((r) => r.data),
+  rollback: (id, cid) => http.post(`/projects/${id}/rollback/${cid}`).then((r) => r.data),
+  buildCommand: (id) => http.get(`/projects/${id}/build-command`).then((r) => r.data),
+  heal: (id, command) => http.post(`/projects/${id}/heal`, { command }).then((r) => r.data),
+  improveAnalyze: (id) => http.get(`/projects/${id}/improve`).then((r) => r.data),
+  improveApply: (id) => http.post(`/projects/${id}/improve/apply`).then((r) => r.data),
+  screenshotToCode: (image_base64, prompt) => http.post("/vision/screenshot-to-code", { image_base64, prompt }).then((r) => r.data),
 };
 
 export function wsUrl() {

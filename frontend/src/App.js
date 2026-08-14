@@ -17,6 +17,8 @@ import KnowledgeView from "@/components/localforge/KnowledgeView";
 import BenchmarkView from "@/components/localforge/BenchmarkView";
 import GitView from "@/components/localforge/GitView";
 import AgentRunsView from "@/components/localforge/AgentRunsView";
+import ScreenshotView from "@/components/localforge/ScreenshotView";
+import BuildHealView from "@/components/localforge/BuildHealView";
 import SettingsView from "@/components/localforge/SettingsView";
 
 export default function App() {
@@ -55,7 +57,7 @@ export default function App() {
     <div className="h-screen flex flex-col overflow-hidden" style={{ background: "var(--lf-canvas)" }}>
       <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { background: "#171A1F", border: "1px solid rgba(255,255,255,0.1)", color: "#F3F4F6" } }} />
       <TopBar ollama={ollama} projects={projects} activeProject={activeProject} onSelectProject={setActiveProject}
-              mode={mode} setMode={setMode} agentBusy={agentBusy} onOpenPalette={() => setPalette(true)} gitBranch={gitBranch} />
+              mode={mode} setMode={setMode} agentBusy={agentBusy} onOpenPalette={() => setPalette(true)} gitBranch={gitBranch} onRefreshProjects={refreshProjects} />
 
       <div className="flex-1 flex min-h-0">
         <NavRail active={view} setActive={setView} />
@@ -65,6 +67,8 @@ export default function App() {
           {view === "explorer" && <ExplorerView activeProject={activeProject} />}
           {view === "agent" && <AgentRunsView />}
           {view === "tasks" && <KnowledgeView activeProject={activeProject} />}
+          {view === "vision" && <ScreenshotView ollama={ollama} refreshOllama={refreshOllama} />}
+          {view === "build" && <BuildHealView activeProject={activeProject} />}
           {view === "terminal" && <TerminalView activeProject={activeProject} />}
           {view === "git" && <GitView activeProject={activeProject} />}
           {view === "audits" && <AuditsView activeProject={activeProject} />}

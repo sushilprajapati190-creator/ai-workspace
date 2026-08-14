@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import (db, ollama_client, router as mrouter, compiler, tools, audits,
-               metrics, rag, inspector, brain, agent)
+               metrics, rag, inspector, brain, agent, ops)
 
 api = APIRouter(prefix="/api")
 
@@ -331,7 +331,7 @@ def benchmark_history():
 class AgentReq(BaseModel):
     request: str
     mode: str = "BALANCED"
-    project_id: str = None
+    project_id: str | None = None
     has_image: bool = False
 
 
@@ -352,6 +352,74 @@ def agent_run(body: AgentReq):
 def agent_runs():
     rows = db.query("SELECT id, project_id, request, mode, model, status, created_at FROM agent_runs ORDER BY created_at DESC LIMIT 30")
     return {"runs": rows}
+
+
+# ---------------- Ops: checkpoints, self-heal, improve, vision ----------------
+class HealReq(BaseModel):
+    command: str | None = None
+    max_attempts: int = 5
+
+
+@api.post("/projects/{pid}/checkpoint")
+def create_checkpoint(pid: str, label: str = Query("checkpoint")):
+    p = get_project(pid)
+    try:
+        return ops.create_checkpoint(pid, p.get("path", "."), label)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.get("/projects/{pid}/checkpoints")
+def list_checkpoints(pid: str):
+    return {"checkpoints": ops.list_checkpoints(pid)}
+
+
+@api.post("/projects/{pid}/rollback/{cid}")
+def rollback_checkpoint(pid: str, cid: str):
+    return ops.rollback(pid, cid)
+
+
+@api.post("/projects/{pid}/heal")
+def heal(pid: str, body: HealReq):
+    p = get_project(pid)
+    try:
+        return ops.heal_build(pid, p.get("path", "."), body.command, min(body.max_attempts, 5))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.get("/projects/{pid}/build-command")
+def build_command(pid: str):
+    p = get_project(pid)
+    return {"command": ops.detect_build_command(tools._safe(p.get("path", ".")))}
+
+
+@api.get("/projects/{pid}/improve")
+def improve_analyze(pid: str):
+    p = get_project(pid)
+    try:
+        return ops.analyze_improvements(p.get("path", "."))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.post("/projects/{pid}/improve/apply")
+def improve_apply(pid: str):
+    p = get_project(pid)
+    try:
+        return ops.apply_safe_fixes(pid, p.get("path", "."))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+class VisionReq(BaseModel):
+    image_base64: str
+    prompt: str | None = None
+
+
+@api.post("/vision/screenshot-to-code")
+def vision_screenshot(body: VisionReq):
+    return ops.screenshot_to_code(body.image_base64, body.prompt)
 
 
 @api.get("/agent/runs/{run_id}")

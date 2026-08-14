@@ -2,6 +2,7 @@ import React from "react";
 import {
   Sparkles, FolderTree, Bot, ListTodo, Brain, Eye, FileText,
   GitBranch, TerminalSquare, ShieldCheck, Cpu, Gauge, Settings, FolderKanban,
+  Image, Wrench,
 } from "lucide-react";
 import { IconBtn } from "./primitives";
 
@@ -11,6 +12,8 @@ export const VIEWS = [
   { id: "explorer", label: "Explorer", icon: FolderTree },
   { id: "agent", label: "Agent Runs", icon: Bot },
   { id: "tasks", label: "Knowledge", icon: Brain },
+  { id: "vision", label: "Screenshot → Code", icon: Image },
+  { id: "build", label: "Self-Heal & Ops", icon: Wrench },
   { id: "terminal", label: "Terminal", icon: TerminalSquare },
   { id: "git", label: "Git", icon: GitBranch },
   { id: "audits", label: "Audits", icon: ShieldCheck },

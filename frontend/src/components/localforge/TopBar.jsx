@@ -9,10 +9,17 @@ const MODES = [
   { id: "PRODUCTION", label: "Production", hint: "deepseek-coder-v2:16b" },
 ];
 
-export default function TopBar({ ollama, projects, activeProject, onSelectProject, mode, setMode, agentBusy, onOpenPalette, gitBranch }) {
+export default function TopBar({ ollama, projects, activeProject, onSelectProject, mode, setMode, agentBusy, onOpenPalette, gitBranch, onRefreshProjects }) {
   const [pOpen, setPOpen] = React.useState(false);
   const [mOpen, setMOpen] = React.useState(false);
   const online = ollama?.available;
+
+  const toggleProjects = () => {
+    setPOpen((v) => {
+      if (!v && onRefreshProjects) onRefreshProjects();
+      return !v;
+    });
+  };
 
   return (
     <div className="h-12 flex items-center justify-between px-3 border-b shrink-0 z-30"
@@ -28,7 +35,7 @@ export default function TopBar({ ollama, projects, activeProject, onSelectProjec
 
         {/* Project selector */}
         <div className="relative">
-          <button data-testid="project-selector" onClick={() => setPOpen((v) => !v)}
+          <button data-testid="project-selector" onClick={toggleProjects}
                   className="flex items-center gap-2 h-8 px-2.5 rounded-md text-sm text-slate-300 hover:bg-white/5 transition-colors duration-150">
             <span className="text-slate-500 text-xs">Project:</span>
             <span className="font-medium text-slate-200">{activeProject?.name || "None"}</span>
