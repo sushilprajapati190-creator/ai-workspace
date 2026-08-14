@@ -1,9 +1,13 @@
 import React from "react";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import { toast } from "sonner";
-import { File, Folder, FolderOpen, RefreshCw, Save, GitCompare, Circle } from "lucide-react";
+import { File, Folder, FolderOpen, RefreshCw, Save, GitCompare, Circle, ShieldAlert } from "lucide-react";
 import { api } from "../../lib/api";
-import { Empty, Overline, cx } from "./primitives";
+import { Empty, Overline, Badge, cx } from "./primitives";
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from "../ui/alert-dialog";
 
 function buildTree(items, root) {
   const nodes = {};
@@ -54,6 +58,7 @@ export default function ExplorerView({ activeProject }) {
   const [original, setOriginal] = React.useState("");
   const [value, setValue] = React.useState("");
   const [diff, setDiff] = React.useState(false);
+  const [guard, setGuard] = React.useState(null); // {reason}
   const dirty = file && value !== original;
 
   const load = React.useCallback(async () => {
@@ -86,13 +91,21 @@ export default function ExplorerView({ activeProject }) {
     } catch (e) { toast.error("Failed to read file"); }
   };
 
+  const doWrite = async (approve) => {
+    const r = await api.writeFile(file.path, value, approve);
+    if (r.protected && !approve) { setGuard({ reason: r.reason }); return; }
+    if (r.error) return toast.error(r.error);
+    setOriginal(value);
+    toast.success(approve ? `Saved with approval (${r.action})` : `Saved (${r.action})`);
+  };
+
   const save = async () => {
-    try {
-      const r = await api.filesWrite(file.path, value);
-      if (r.error) return toast.error(r.error);
-      setOriginal(value);
-      toast.success(`Saved (${r.action})`);
-    } catch (e) { toast.error("Save failed"); }
+    try { await doWrite(false); } catch (e) { toast.error("Save failed"); }
+  };
+
+  const approveSave = async () => {
+    setGuard(null);
+    try { await doWrite(true); } catch (e) { toast.error("Save failed"); }
   };
 
   const rows = flatten(tree, expanded, 0, []);
@@ -177,6 +190,26 @@ export default function ExplorerView({ activeProject }) {
           <Empty icon={File} title="Select a file" sub="Browse the workspace tree and open any file in the Monaco editor. Edits are written to the real filesystem." />
         )}
       </div>
+
+      <AlertDialog open={!!guard} onOpenChange={(o) => !o && setGuard(null)}>
+        <AlertDialogContent data-testid="protected-file-dialog" style={{ background: "var(--lf-card)", borderColor: "var(--lf-border-active)" }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-slate-100">
+              <ShieldAlert size={18} className="text-amber-400" /> Protected file
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-400">
+              <span className="lf-mono text-slate-300">{file?.path}</span> is protected
+              {guard?.reason && <> — detected as a <Badge color="amber" className="mx-1">{guard.reason}</Badge> file</>}.
+              LocalForge never modifies protected files (.env, auth, payments, migrations) without explicit approval.
+              Do you want to save your changes anyway?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="protected-cancel" className="bg-transparent border text-slate-300" style={{ borderColor: "var(--lf-border)" }}>Cancel</AlertDialogCancel>
+            <AlertDialogAction data-testid="protected-approve" onClick={approveSave} className="text-white" style={{ background: "#F59E0B" }}>Approve & save</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

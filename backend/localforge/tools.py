@@ -25,6 +25,14 @@ SECRET_PATTERNS = [
 ]
 
 PROTECTED_DEFAULT = [".env", ".env.local", "credentials", "id_rsa", "id_ed25519"]
+# Path-substring patterns that mark auth / payment / secret / migration files.
+PROTECTED_PATTERNS = [
+    ("environment file", [".env"]),
+    ("credentials", ["credential", "secret", "private_key", "id_rsa", "id_ed25519", ".pem", ".key"]),
+    ("authentication", ["/auth", "auth.py", "auth.js", "login", "jwt", "passport", "session"]),
+    ("payments", ["payment", "stripe", "billing", "checkout", "subscription", "razorpay"]),
+    ("database migration", ["migration", "/migrations/", "alembic", "schema.sql"]),
+]
 
 
 def _safe(path):
@@ -52,7 +60,21 @@ def is_dangerous(cmd):
 def is_protected(path, extra=None):
     name = os.path.basename(path)
     protected = set(PROTECTED_DEFAULT) | set(extra or [])
-    return name in protected or path in protected
+    if name in protected or path in protected:
+        return True
+    return classify_protected(path) is not None
+
+
+def classify_protected(path):
+    """Return a human reason if the path looks sensitive, else None."""
+    low = path.lower().replace("\\", "/")
+    name = os.path.basename(low)
+    if name in (n.lower() for n in PROTECTED_DEFAULT):
+        return "environment / credential file"
+    for reason, needles in PROTECTED_PATTERNS:
+        if any(nd in low for nd in needles):
+            return reason
+    return None
 
 
 # ---------------- File tools ----------------
@@ -101,15 +123,17 @@ def read_file(path, max_bytes=400_000):
             "language": _lang(p.suffix)}
 
 
-def write_file(path, content, protected_extra=None):
-    if is_protected(path, protected_extra):
-        return {"error": f"Protected file - explicit approval required: {path}"}
+def write_file(path, content, protected_extra=None, approve=False):
+    reason = classify_protected(path)
+    if reason and not approve:
+        return {"error": f"Protected file ({reason}) - explicit approval required: {path}",
+                "protected": True, "reason": reason, "path": path}
     p = _safe(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     existed = p.exists()
     p.write_text(content, encoding="utf-8")
     return {"path": str(p.relative_to(WORKSPACE)), "action": "modified" if existed else "created",
-            "bytes": len(content.encode("utf-8"))}
+            "bytes": len(content.encode("utf-8")), "approved": bool(reason and approve)}
 
 
 def delete_file(path, protected_extra=None):

@@ -118,12 +118,42 @@ def classify_error(output):
     return "UnknownError"
 
 
-def heal_build(project_id, path, command=None, max_attempts=5, cb=None):
+PATCH_RE = re.compile(r"<<<FILE:\s*(.+?)>>>\s*\n(.*?)\n<<<END>>>", re.DOTALL)
+
+
+def _parse_patches(text):
+    """Extract file patches emitted in the strict <<<FILE: path>>> ... <<<END>>> format."""
+    patches = []
+    for m in PATCH_RE.finditer(text or ""):
+        path = m.group(1).strip().strip("`").strip()
+        body = m.group(2)
+        # Strip a leading ```lang fence and trailing ``` if the model added one.
+        body = re.sub(r"^```[a-zA-Z0-9]*\n", "", body)
+        body = re.sub(r"\n```\s*$", "", body)
+        if path:
+            patches.append({"path": path, "content": body})
+    return patches
+
+
+def _apply_patches(patches):
+    applied, blocked = [], []
+    for p in patches:
+        res = tools.write_file(p["path"], p["content"])
+        if res.get("error"):
+            blocked.append({"path": p["path"], "reason": res.get("reason", res["error"])})
+        else:
+            applied.append(p["path"])
+    return applied, blocked
+
+
+def heal_build(project_id, path, command=None, max_attempts=5, auto_patch=True, cb=None):
     base = tools._safe(path)
     cmd = command or detect_build_command(base)
     ostatus = ollama_client.status()
+    available_models = [m["name"] for m in ostatus["models"]]
     attempts = []
     seq = 0
+    checkpoint_id = None
 
     def emit(status, detail):
         nonlocal seq
@@ -141,53 +171,72 @@ def heal_build(project_id, path, command=None, max_attempts=5, cb=None):
             attempts.append({"attempt": i, "command": cmd, "exit_code": 0, "status": "passed"})
             emit("done", {"attempt": i, "result": "build passed"})
             return {"status": "healed" if i > 1 else "passed", "command": cmd, "attempts": attempts,
-                    "final": "Build succeeded."}
+                    "checkpoint_id": checkpoint_id, "final": "Build succeeded." if i == 1 else f"Build healed after {i - 1} fix attempt(s)."}
+
         ec = classify_error(combined)
-        # Search debug memory for a known fix.
         known = db.query_one(
             "SELECT content FROM memory WHERE project_id=? AND kind='debug' AND mkey=? ORDER BY ts DESC LIMIT 1",
             (project_id, ec))
         attempt = {"attempt": i, "command": cmd, "exit_code": res.get("exit_code"),
                    "error_class": ec, "output": tools.redact(combined[-1500:]),
                    "known_fix": known["content"] if known else None}
+
         if not ostatus["available"]:
             attempt["status"] = "blocked"
-            attempt["fix_suggested"] = None
             attempts.append(attempt)
             emit("blocked", {"attempt": i, "error_class": ec,
                              "reason": "Ollama offline - cannot auto-generate a fix."})
-            return {"status": "blocked", "command": cmd, "attempts": attempts,
-                    "final": f"Build failed ({ec}). Start Ollama to enable autonomous fixing.",
-                    "error_class": ec}
-        # Ollama available: ask a model for a fix suggestion.
-        rt = mrouter.route(f"fix build error {ec}", "SMART", False, 0,
-                           [m["name"] for m in ostatus["models"]])
+            return {"status": "blocked", "command": cmd, "attempts": attempts, "checkpoint_id": checkpoint_id,
+                    "final": f"Build failed ({ec}). Start Ollama to enable autonomous fixing.", "error_class": ec}
+
+        # Ollama available: ask for concrete file patches, apply, then loop to re-run.
+        rt = mrouter.route(f"fix build error {ec}", "SMART", False, 0, available_models)
         model = rt["selected_model"]
         try:
             gen = ollama_client.generate(
                 model,
-                f"Build command `{cmd}` failed with error class {ec}.\n\nOutput:\n{combined[-2500:]}\n\n"
-                "Explain the root cause in one sentence and give the exact fix.",
-                system="You are a senior engineer fixing a failing build. Be concise and specific.",
-                timeout=120)
-            attempt["fix_suggested"] = gen["text"][:2000]
+                f"The build command `{cmd}` failed with error class {ec}.\n\nOutput:\n{combined[-2500:]}\n\n"
+                "Fix the root cause. For every file you change, output the COMPLETE new file content "
+                "in EXACTLY this format (no other prose):\n"
+                "<<<FILE: relative/path.ext>>>\n<full file content>\n<<<END>>>",
+                system="You are a senior engineer fixing a failing build. Output only file patches in the required format.",
+                timeout=180)
             attempt["model"] = model
-            attempt["status"] = "suggested"
-            # Persist successful diagnosis to debug memory.
             db.execute("INSERT INTO memory (id, project_id, kind, mkey, content, meta, ts) VALUES (?,?,?,?,?,?,?)",
-                       (db.new_id(), project_id, "debug", ec, gen["text"][:1500],
-                        db.dumps({"command": cmd}), db.now_iso()))
+                       (db.new_id(), project_id, "debug", ec, gen["text"][:1500], db.dumps({"command": cmd}), db.now_iso()))
         except Exception as e:
             attempt["status"] = "error"
             attempt["fix_suggested"] = str(e)
+            attempts.append(attempt)
+            emit("error", {"attempt": i, "error": str(e)})
+            return {"status": "error", "command": cmd, "attempts": attempts, "checkpoint_id": checkpoint_id,
+                    "final": f"Model call failed: {e}"}
+
+        patches = _parse_patches(gen["text"]) if auto_patch else []
+        if not patches:
+            attempt["status"] = "suggested"
+            attempt["fix_suggested"] = gen["text"][:2000]
+            attempts.append(attempt)
+            emit("suggested", {"attempt": i, "error_class": ec})
+            return {"status": "needs_review", "command": cmd, "attempts": attempts, "checkpoint_id": checkpoint_id,
+                    "final": f"Build failed ({ec}). A fix was suggested but no applyable patch was produced.", "error_class": ec}
+
+        if checkpoint_id is None:
+            checkpoint_id = create_checkpoint(project_id, path, "pre-auto-patch")["checkpoint_id"]
+        applied, blocked = _apply_patches(patches)
+        attempt["status"] = "patched"
+        attempt["patched_files"] = applied
+        attempt["blocked_files"] = blocked
         attempts.append(attempt)
-        emit("suggested", {"attempt": i, "error_class": ec})
-        # Without a reliable auto-patch we stop after producing a suggestion.
-        return {"status": "needs_review", "command": cmd, "attempts": attempts,
-                "final": f"Build failed ({ec}). A fix suggestion was generated - review and apply.",
-                "error_class": ec}
-    return {"status": "unresolved", "command": cmd, "attempts": attempts,
-            "final": "Max attempts reached."}
+        emit("patched", {"attempt": i, "applied": applied, "blocked": blocked})
+        if blocked and not applied:
+            return {"status": "needs_approval", "command": cmd, "attempts": attempts, "checkpoint_id": checkpoint_id,
+                    "final": "Fix requires editing protected files - approve in the guard dialog.",
+                    "blocked_files": blocked}
+        # loop: re-run build on next iteration.
+
+    return {"status": "unresolved", "command": cmd, "attempts": attempts, "checkpoint_id": checkpoint_id,
+            "final": f"Reached {max_attempts} attempts without a passing build. Rolled-back point available."}
 
 
 # ---------------- One-click improve ----------------

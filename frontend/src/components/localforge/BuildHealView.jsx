@@ -95,6 +95,12 @@ export default function BuildHealView({ activeProject }) {
                     {a.exit_code === 0 ? <Badge color="online"><Check size={11} />passed</Badge> : <Badge color="rose">{a.error_class}</Badge>}
                   </div>
                   {a.output && <pre className="text-[11px] text-slate-500 lf-mono whitespace-pre-wrap mt-1.5 max-h-32 overflow-y-auto lf-scroll">{a.output}</pre>}
+                  {a.patched_files?.length > 0 && (
+                    <div className="text-xs text-emerald-300 mt-1.5"><span className="text-slate-500">Patched: </span>{a.patched_files.join(", ")}</div>
+                  )}
+                  {a.blocked_files?.length > 0 && (
+                    <div className="text-xs text-amber-300 mt-1"><span className="text-slate-500">Needs approval: </span>{a.blocked_files.map((b) => b.path).join(", ")}</div>
+                  )}
                   {a.fix_suggested && <div className="text-xs text-emerald-300 mt-1.5"><span className="text-slate-500">Fix ({a.model}): </span>{a.fix_suggested}</div>}
                 </div>
               ))}

@@ -53,6 +53,12 @@ export const api = {
   improveAnalyze: (id) => http.get(`/projects/${id}/improve`).then((r) => r.data),
   improveApply: (id) => http.post(`/projects/${id}/improve/apply`).then((r) => r.data),
   screenshotToCode: (image_base64, prompt) => http.post("/vision/screenshot-to-code", { image_base64, prompt }).then((r) => r.data),
+  visualCompare: (reference_base64, generated_base64) => http.post("/visual/compare", { reference_base64, generated_base64 }).then((r) => r.data),
+  deploymentCheck: (id) => http.get(`/projects/${id}/deployment-check`).then((r) => r.data),
+  dockerfile: (id) => http.get(`/projects/${id}/dockerfile`).then((r) => r.data),
+  saveDockerfile: (id, content, filename) => http.post(`/projects/${id}/dockerfile/save`, { content, filename }).then((r) => r.data),
+  protectedCheck: (path) => http.get("/files/protected-check", { params: { path } }).then((r) => r.data),
+  writeFile: (path, content, approve) => http.post("/files/write", { path, content, approve }).then((r) => r.data),
 };
 
 export function wsUrl() {

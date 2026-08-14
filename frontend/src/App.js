@@ -17,8 +17,9 @@ import KnowledgeView from "@/components/localforge/KnowledgeView";
 import BenchmarkView from "@/components/localforge/BenchmarkView";
 import GitView from "@/components/localforge/GitView";
 import AgentRunsView from "@/components/localforge/AgentRunsView";
-import ScreenshotView from "@/components/localforge/ScreenshotView";
+import VisionHub from "@/components/localforge/VisionHub";
 import BuildHealView from "@/components/localforge/BuildHealView";
+import DeploymentView from "@/components/localforge/DeploymentView";
 import SettingsView from "@/components/localforge/SettingsView";
 
 export default function App() {
@@ -67,8 +68,9 @@ export default function App() {
           {view === "explorer" && <ExplorerView activeProject={activeProject} />}
           {view === "agent" && <AgentRunsView />}
           {view === "tasks" && <KnowledgeView activeProject={activeProject} />}
-          {view === "vision" && <ScreenshotView ollama={ollama} refreshOllama={refreshOllama} />}
+          {view === "vision" && <VisionHub ollama={ollama} refreshOllama={refreshOllama} />}
           {view === "build" && <BuildHealView activeProject={activeProject} />}
+          {view === "deploy" && <DeploymentView activeProject={activeProject} />}
           {view === "terminal" && <TerminalView activeProject={activeProject} />}
           {view === "git" && <GitView activeProject={activeProject} />}
           {view === "audits" && <AuditsView activeProject={activeProject} />}

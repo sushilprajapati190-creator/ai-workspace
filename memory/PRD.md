@@ -41,10 +41,16 @@ Build LocalForge AI: an autonomous, local-first AI software engineering workspac
 - Command palette (⌘K). ✓
 - Backend tests: 18/18 pass (`/app/backend/tests/backend_test.py`). Frontend flows confirmed by testing agent.
 
-## Backlog / Next (P1/P2)
-- P1: Real LLM auto-patch application in the self-heal loop (currently generates a fix suggestion + saves to debug memory; deterministic patching needs Ollama online).
+## Backlog / Next (P2)
 - P2: Qdrant-backed RAG (currently local term-overlap search).
-- P2: Deployment assistant + full documentation-export bundle.
+- P2: Generalize Dockerfile entrypoint detection beyond server.py.
+- P2: Aspect-ratio-aware Visual QA (currently normalizes both to 320×320).
+
+## Iteration 3 — Added Features (verified 15/15 backend tests, all frontend flows, zero issues)
+- **Auto-Patch Self-Heal:** heal_build parses model output in strict `<<<FILE: path>>>…<<<END>>>` format, checkpoints, applies patches (protected-aware), re-runs the build in a loop (max 5). Offline → honest `blocked`.
+- **Visual QA Compare:** `POST /api/visual/compare` — real Pillow+numpy pixel/color/layout diff + divergent regions + generated heatmap. Frontend Visual QA tab in Vision hub.
+- **Protected Files Guard:** classify_protected flags .env/creds/auth/payments/migrations; write blocked without approval; Explorer shows approval AlertDialog.
+- **Deployment Assistant:** real readiness checks + score + targets, stack-tailored Dockerfile/compose generation + save (with checkpoint). Never auto-deploys.
 
 ## Iteration 2 — Added Features (verified 25/25 backend, all frontend flows)
 - **Screenshot → Code (vision):** `POST /api/vision/screenshot-to-code` — validates image (MIME/magic/size), detects a local vision-capable model; honestly returns "no vision model / Ollama offline + setup" when unavailable (never fakes code). Frontend `ScreenshotView` with dropzone + Monaco result.

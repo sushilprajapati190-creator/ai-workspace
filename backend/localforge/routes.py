@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import (db, ollama_client, router as mrouter, compiler, tools, audits,
-               metrics, rag, inspector, brain, agent, ops)
+               metrics, rag, inspector, brain, agent, ops, visual, deploy)
 
 api = APIRouter(prefix="/api")
 
@@ -214,14 +214,21 @@ def files_read(body: PathReq):
 class WriteReq(BaseModel):
     path: str
     content: str
+    approve: bool = False
 
 
 @api.post("/files/write")
 def files_write(body: WriteReq):
     try:
-        return tools.write_file(body.path, body.content)
+        return tools.write_file(body.path, body.content, approve=body.approve)
     except ValueError as e:
         return {"error": str(e)}
+
+
+@api.get("/files/protected-check")
+def files_protected_check(path: str = Query(...)):
+    reason = tools.classify_protected(path)
+    return {"protected": reason is not None, "reason": reason, "path": path}
 
 
 class FSearchReq(BaseModel):
@@ -420,6 +427,48 @@ class VisionReq(BaseModel):
 @api.post("/vision/screenshot-to-code")
 def vision_screenshot(body: VisionReq):
     return ops.screenshot_to_code(body.image_base64, body.prompt)
+
+
+class VisualCompareReq(BaseModel):
+    reference_base64: str
+    generated_base64: str
+
+
+@api.post("/visual/compare")
+def visual_compare(body: VisualCompareReq):
+    return visual.compare(body.reference_base64, body.generated_base64)
+
+
+@api.get("/projects/{pid}/deployment-check")
+def deployment_check(pid: str):
+    p = get_project(pid)
+    try:
+        return deploy.readiness_check(p.get("path", "."))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.get("/projects/{pid}/dockerfile")
+def dockerfile(pid: str):
+    p = get_project(pid)
+    try:
+        return deploy.generate_dockerfile(p.get("path", "."))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+class SaveDockerReq(BaseModel):
+    content: str
+    filename: str = "Dockerfile"
+
+
+@api.post("/projects/{pid}/dockerfile/save")
+def save_dockerfile(pid: str, body: SaveDockerReq):
+    p = get_project(pid)
+    base_path = p.get("path", ".")
+    ops.create_checkpoint(pid, base_path, "pre-dockerfile")
+    target = f"{base_path.rstrip('/')}/{body.filename}" if base_path not in (".", "") else body.filename
+    return tools.write_file(target, body.content)
 
 
 @api.get("/agent/runs/{run_id}")
