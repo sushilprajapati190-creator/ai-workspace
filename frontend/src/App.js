@@ -20,6 +20,8 @@ import AgentRunsView from "@/components/localforge/AgentRunsView";
 import VisionHub from "@/components/localforge/VisionHub";
 import BuildHealView from "@/components/localforge/BuildHealView";
 import DeploymentView from "@/components/localforge/DeploymentView";
+import PreviewView from "@/components/localforge/PreviewView";
+import QualityHub from "@/components/localforge/QualityHub";
 import SettingsView from "@/components/localforge/SettingsView";
 
 export default function App() {
@@ -69,6 +71,8 @@ export default function App() {
           {view === "agent" && <AgentRunsView />}
           {view === "tasks" && <KnowledgeView activeProject={activeProject} />}
           {view === "vision" && <VisionHub ollama={ollama} refreshOllama={refreshOllama} />}
+          {view === "preview" && <PreviewView />}
+          {view === "quality" && <QualityHub activeProject={activeProject} />}
           {view === "build" && <BuildHealView activeProject={activeProject} />}
           {view === "deploy" && <DeploymentView activeProject={activeProject} />}
           {view === "terminal" && <TerminalView activeProject={activeProject} />}

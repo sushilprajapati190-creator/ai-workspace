@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import (db, ollama_client, router as mrouter, compiler, tools, audits,
-               metrics, rag, inspector, brain, agent, ops, visual, deploy)
+               metrics, rag, inspector, brain, agent, ops, visual, deploy, quality)
 
 api = APIRouter(prefix="/api")
 
@@ -469,6 +469,61 @@ def save_dockerfile(pid: str, body: SaveDockerReq):
     ops.create_checkpoint(pid, base_path, "pre-dockerfile")
     target = f"{base_path.rstrip('/')}/{body.filename}" if base_path not in (".", "") else body.filename
     return tools.write_file(target, body.content)
+
+
+# ---------------- Quality: contract, docs, regression, preview ----------------
+@api.get("/projects/{pid}/contract-check")
+def contract_check(pid: str):
+    p = get_project(pid)
+    try:
+        return quality.contract_check(p.get("path", "."))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.get("/projects/{pid}/docs")
+def docs_generate(pid: str):
+    p = get_project(pid)
+    try:
+        return quality.generate_docs(p.get("path", "."), p.get("name", "Project"))
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+class SaveDocsReq(BaseModel):
+    docs: dict
+
+
+@api.post("/projects/{pid}/docs/save")
+def docs_save(pid: str, body: SaveDocsReq):
+    p = get_project(pid)
+    base_path = p.get("path", ".")
+    ops.create_checkpoint(pid, base_path, "pre-docs")
+    return quality.save_docs(base_path, body.docs)
+
+
+@api.get("/projects/{pid}/tests/detect")
+def tests_detect(pid: str):
+    p = get_project(pid)
+    return quality.detect_tests(tools._safe(p.get("path", ".")))
+
+
+class RunTestsReq(BaseModel):
+    command: str | None = None
+
+
+@api.post("/projects/{pid}/tests/run")
+def tests_run(pid: str, body: RunTestsReq):
+    p = get_project(pid)
+    try:
+        return quality.run_tests(pid, p.get("path", "."), body.command)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.get("/preview/detect")
+def preview_detect():
+    return quality.detect_preview()
 
 
 @api.get("/agent/runs/{run_id}")

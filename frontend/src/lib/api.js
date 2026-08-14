@@ -59,6 +59,13 @@ export const api = {
   saveDockerfile: (id, content, filename) => http.post(`/projects/${id}/dockerfile/save`, { content, filename }).then((r) => r.data),
   protectedCheck: (path) => http.get("/files/protected-check", { params: { path } }).then((r) => r.data),
   writeFile: (path, content, approve) => http.post("/files/write", { path, content, approve }).then((r) => r.data),
+
+  contractCheck: (id) => http.get(`/projects/${id}/contract-check`).then((r) => r.data),
+  docs: (id) => http.get(`/projects/${id}/docs`).then((r) => r.data),
+  saveDocs: (id, docs) => http.post(`/projects/${id}/docs/save`, { docs }).then((r) => r.data),
+  testsDetect: (id) => http.get(`/projects/${id}/tests/detect`).then((r) => r.data),
+  testsRun: (id, command) => http.post(`/projects/${id}/tests/run`, { command }).then((r) => r.data),
+  previewDetect: () => http.get("/preview/detect").then((r) => r.data),
 };
 
 export function wsUrl() {

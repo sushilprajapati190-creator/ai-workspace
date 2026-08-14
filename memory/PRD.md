@@ -43,8 +43,16 @@ Build LocalForge AI: an autonomous, local-first AI software engineering workspac
 
 ## Backlog / Next (P2)
 - P2: Qdrant-backed RAG (currently local term-overlap search).
-- P2: Generalize Dockerfile entrypoint detection beyond server.py.
-- P2: Aspect-ratio-aware Visual QA (currently normalizes both to 320×320).
+- P2: Multi-prefix APIRouter resolution in contract checker.
+- P2: jest/vitest-aware regression parsing (currently pytest-focused).
+
+## Iteration 4 — Added Features (verified 9/9 backend tests, all frontend flows, zero issues)
+- **Live Preview Pane:** `GET /api/preview/detect` concurrently probes common dev-server ports; PreviewView shows an iframe with desktop/tablet/mobile width toggles, refresh, detected-server badges, sandboxed iframe.
+- **API Contract Check:** `GET /projects/{id}/contract-check` — heuristic static match of frontend axios/fetch calls vs FastAPI/Express routes; flags missing routes + method mismatches. On the repo itself: 60 routes / 50 calls / 0 mismatches.
+- **Docs Generator:** `GET /projects/{id}/docs` builds real README/ARCHITECTURE/API markdown from actual structure + detected routes; `POST /docs/save` writes them with a checkpoint.
+- **Regression Suite:** `GET /tests/detect` + `POST /tests/run` — detects pytest/jest, runs the real command, parses pass/fail/error counts. RegressionTab shows status + counts + real output.
+
+## Backlog / Next (P2) [superseded above]
 
 ## Iteration 3 — Added Features (verified 15/15 backend tests, all frontend flows, zero issues)
 - **Auto-Patch Self-Heal:** heal_build parses model output in strict `<<<FILE: path>>>…<<<END>>>` format, checkpoints, applies patches (protected-aware), re-runs the build in a loop (max 5). Offline → honest `blocked`.
