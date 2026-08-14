@@ -33,6 +33,7 @@ export default function App() {
   const [agentBusy, setAgentBusy] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
   const [gitBranch, setGitBranch] = React.useState(null);
+  const [visualSeed, setVisualSeed] = React.useState(null);
 
   const refreshOllama = React.useCallback(async () => {
     try { const s = await api.ollamaStatus(); setOllama(s); return s; } catch (_) { setOllama({ available: false, endpoint: "http://localhost:11434" }); }
@@ -70,8 +71,8 @@ export default function App() {
           {view === "explorer" && <ExplorerView activeProject={activeProject} />}
           {view === "agent" && <AgentRunsView />}
           {view === "tasks" && <KnowledgeView activeProject={activeProject} />}
-          {view === "vision" && <VisionHub ollama={ollama} refreshOllama={refreshOllama} />}
-          {view === "preview" && <PreviewView />}
+          {view === "vision" && <VisionHub ollama={ollama} refreshOllama={refreshOllama} seed={visualSeed} />}
+          {view === "preview" && <PreviewView onCapture={(img) => { setVisualSeed({ generated: img }); setView("vision"); }} />}
           {view === "quality" && <QualityHub activeProject={activeProject} />}
           {view === "build" && <BuildHealView activeProject={activeProject} />}
           {view === "deploy" && <DeploymentView activeProject={activeProject} />}

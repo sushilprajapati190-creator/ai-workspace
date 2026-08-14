@@ -36,11 +36,20 @@ export default function QualityHub({ activeProject }) {
 function ContractTab({ project }) {
   const [data, setData] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
+  const [fixed, setFixed] = React.useState({});
   const run = async () => {
     setBusy(true);
     try { setData(await api.contractCheck(project.id)); }
     catch (_) { toast.error("Check failed"); }
     setBusy(false);
+  };
+  const fixStub = async (m) => {
+    try {
+      const r = await api.contractFix(project.id, m.call.method, m.call.path);
+      if (!r.ok) return toast.error(r.reason || "Could not create stub");
+      setFixed((f) => ({ ...f, [m.call.method + m.call.path]: r.file }));
+      toast.success(`Stub created in ${r.file}`);
+    } catch (_) { toast.error("Stub creation failed"); }
   };
   return (
     <div>
@@ -63,9 +72,16 @@ function ContractTab({ project }) {
               <div className="px-4 py-2.5 border-b flex items-center gap-2" style={{ borderColor: "var(--lf-border)" }}><AlertTriangle size={15} className="text-rose-400" /><span className="lf-heading text-sm font-semibold text-slate-200">Mismatches ({data.mismatches.length})</span></div>
               <div className="divide-y" style={{ borderColor: "var(--lf-border)" }}>
                 {data.mismatches.map((m, i) => (
-                  <div key={i} className="px-4 py-2.5">
-                    <div className="flex items-center gap-2"><Badge color={m.type === "missing_route" ? "rose" : "amber"}>{m.type.replace("_", " ")}</Badge><span className="text-sm text-slate-300">{m.detail}</span></div>
-                    <div className="text-[11px] text-slate-600 lf-mono mt-0.5">{m.call.file}</div>
+                  <div key={i} className="px-4 py-2.5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2"><Badge color={m.type === "missing_route" ? "rose" : "amber"}>{m.type.replace("_", " ")}</Badge><span className="text-sm text-slate-300">{m.detail}</span></div>
+                      <div className="text-[11px] text-slate-600 lf-mono mt-0.5">{m.call.file}{fixed[m.call.method + m.call.path] && <span className="text-emerald-400"> → stub: {fixed[m.call.method + m.call.path]}</span>}</div>
+                    </div>
+                    {m.type === "missing_route" && (
+                      fixed[m.call.method + m.call.path]
+                        ? <Badge color="online"><Check size={11} />stubbed</Badge>
+                        : <button onClick={() => fixStub(m)} data-testid="contract-fix-btn" className="shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded text-xs text-white" style={{ background: "var(--lf-accent)" }}><ArrowRight size={12} /> Create stub</button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -108,6 +124,7 @@ function DocsTab({ project }) {
         <p className="text-sm text-slate-500">Generate real README, ARCHITECTURE and API docs from the actual project structure.</p>
         <div className="flex items-center gap-2">
           <button onClick={gen} disabled={busy} data-testid="generate-docs-btn" className="inline-flex items-center gap-2 h-9 px-4 rounded-md text-sm text-slate-200 border hover:bg-white/5 disabled:opacity-60" style={{ borderColor: "var(--lf-border)" }}>{busy ? <Spinner size={14} /> : <FileText size={14} />} Generate</button>
+          <a href={api.exportDocsUrl(project.id)} data-testid="export-docs-bundle-btn" className="inline-flex items-center gap-2 h-9 px-4 rounded-md text-sm text-slate-200 border hover:bg-white/5" style={{ borderColor: "var(--lf-border)" }}><Download size={14} /> Export bundle</a>
           {docs && <button onClick={save} data-testid="save-docs-btn" className="inline-flex items-center gap-2 h-9 px-4 rounded-md text-sm font-medium text-white" style={{ background: "var(--lf-accent)" }}><Save size={14} /> Save to project</button>}
         </div>
       </div>

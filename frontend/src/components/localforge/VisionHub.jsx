@@ -4,8 +4,9 @@ import { cx } from "./primitives";
 import ScreenshotView from "./ScreenshotView";
 import VisualQAView from "./VisualQAView";
 
-export default function VisionHub({ ollama, refreshOllama }) {
-  const [tab, setTab] = React.useState("screenshot");
+export default function VisionHub({ ollama, refreshOllama, seed }) {
+  const [tab, setTab] = React.useState(seed?.generated ? "visualqa" : "screenshot");
+  React.useEffect(() => { if (seed?.generated) setTab("visualqa"); }, [seed]);
   return (
     <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
       <div className="flex gap-1 px-6 pt-4 border-b shrink-0" style={{ borderColor: "var(--lf-border)" }}>
@@ -21,7 +22,7 @@ export default function VisionHub({ ollama, refreshOllama }) {
         </button>
       </div>
       <div className="flex-1 overflow-y-auto lf-scroll">
-        {tab === "screenshot" ? <ScreenshotView ollama={ollama} refreshOllama={refreshOllama} /> : <VisualQAView />}
+        {tab === "screenshot" ? <ScreenshotView ollama={ollama} refreshOllama={refreshOllama} /> : <VisualQAView seed={seed} />}
       </div>
     </div>
   );

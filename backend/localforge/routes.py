@@ -526,6 +526,86 @@ def preview_detect():
     return quality.detect_preview()
 
 
+class ScreenshotUrlReq(BaseModel):
+    url: str
+    width: int = 1440
+    height: int = 900
+
+
+@api.post("/preview/screenshot")
+def preview_screenshot(body: ScreenshotUrlReq):
+    return quality.screenshot_url(body.url, body.width, body.height)
+
+
+class ContractFixReq(BaseModel):
+    method: str
+    path: str
+
+
+@api.post("/projects/{pid}/contract-fix")
+def contract_fix(pid: str, body: ContractFixReq):
+    p = get_project(pid)
+    base_path = p.get("path", ".")
+    try:
+        ops.create_checkpoint(pid, base_path, "pre-contract-fix")
+        return quality.generate_route_stub(base_path, body.method, body.path)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+class GateReq(BaseModel):
+    checkpoint_id: str | None = None
+    command: str | None = None
+
+
+@api.post("/projects/{pid}/changes/reject")
+def reject_changes(pid: str, body: GateReq):
+    if not body.checkpoint_id:
+        return {"error": "checkpoint_id required"}
+    return ops.rollback(pid, body.checkpoint_id)
+
+
+@api.post("/projects/{pid}/changes/accept")
+def accept_changes(pid: str, body: GateReq):
+    return {"accepted": True, "checkpoint_id": body.checkpoint_id,
+            "note": "Changes kept on disk. The pre-change checkpoint remains available for rollback."}
+
+
+@api.post("/projects/{pid}/regression-gate")
+def regression_gate(pid: str, body: GateReq):
+    p = get_project(pid)
+    try:
+        result = quality.run_tests(pid, p.get("path", "."), body.command)
+    except ValueError as e:
+        return {"error": str(e)}
+    green = result.get("status") == "passed" or result.get("status") == "no_tests"
+    return {"green": green, "gate": "open" if green else "blocked", "result": result}
+
+
+@api.get("/projects/{pid}/export-docs")
+def export_docs(pid: str):
+    p = get_project(pid)
+    try:
+        docs = quality.generate_docs(p.get("path", "."), p.get("name", "Project"))
+        brain_data = brain.read_brain(p.get("path", "."))
+    except (ValueError, OSError) as e:
+        return {"error": str(e)}
+    mem = db.query("SELECT kind, mkey, content, ts FROM memory WHERE project_id=? ORDER BY ts DESC", (pid,))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in ("README.md", "ARCHITECTURE.md", "API.md"):
+            z.writestr(f"docs/{name}", docs[name])
+        mem_md = "# Project Memory\n\n" + "\n".join(
+            f"- **[{m['kind']}] {m['mkey']}** ({m['ts']}): {m['content']}" for m in mem) if mem else "# Project Memory\n\n_No memories yet._"
+        z.writestr("PROJECT_MEMORY.md", mem_md)
+        if brain_data.get("exists"):
+            for fname, content in brain_data.get("files", {}).items():
+                z.writestr(f"brain/{fname}", content)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{p.get("name","project")}-docs-bundle.zip"'})
+
+
 @api.get("/agent/runs/{run_id}")
 def agent_run_detail(run_id: str):
     run = db.query_one("SELECT * FROM agent_runs WHERE id=?", (run_id,))

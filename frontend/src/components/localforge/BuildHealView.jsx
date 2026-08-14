@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Wrench, Play, History, RotateCcw, Sparkles, ShieldCheck, Check, X, AlertTriangle } from "lucide-react";
 import { api } from "../../lib/api";
 import { Panel, Badge, Overline, Empty, Spinner, ScoreRing, cx } from "./primitives";
+import ReviewGate from "./ReviewGate";
 
 const SEV = { CRITICAL: "rose", HIGH: "amber", MEDIUM: "amber", LOW: "cyan" };
 
@@ -14,6 +15,7 @@ export default function BuildHealView({ activeProject }) {
   const [improve, setImprove] = React.useState(null);
   const [analyzing, setAnalyzing] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
+  const [gateCheckpoint, setGateCheckpoint] = React.useState(null);
 
   const loadCp = React.useCallback(async () => {
     if (!activeProject) return;
@@ -57,6 +59,7 @@ export default function BuildHealView({ activeProject }) {
     try {
       const r = await api.improveApply(activeProject.id);
       toast.success(`Removed ${r.console_statements_removed} stray logs · checkpoint saved`);
+      setGateCheckpoint(r.checkpoint_id);
       loadCp(); analyze();
     } catch (_) { toast.error("Apply failed"); }
     setApplying(false);
@@ -107,6 +110,7 @@ export default function BuildHealView({ activeProject }) {
             </div>
           </div>
         )}
+        {heal?.checkpoint_id && <ReviewGate project={activeProject} checkpointId={heal.checkpoint_id} label="Review auto-patch" onResolved={() => loadCp()} />}
       </Panel>
 
       {/* One-click improve */}
@@ -144,9 +148,8 @@ export default function BuildHealView({ activeProject }) {
             </div>
           </div>
         )}
+        {gateCheckpoint && <ReviewGate project={activeProject} checkpointId={gateCheckpoint} label="Review safe fixes" onResolved={() => { setGateCheckpoint(null); loadCp(); }} />}
       </Panel>
-
-      {/* Checkpoints */}
       <Panel className="p-4" data-testid="checkpoints-panel">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2"><History size={15} className="text-cyan-400" /><span className="lf-heading text-sm font-semibold text-slate-200">Checkpoints & Rollback</span></div>

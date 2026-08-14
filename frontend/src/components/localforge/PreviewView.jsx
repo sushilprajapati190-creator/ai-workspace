@@ -1,8 +1,8 @@
 import React from "react";
 import { toast } from "sonner";
-import { Monitor, Tablet, Smartphone, RefreshCw, ExternalLink, Radar, Globe } from "lucide-react";
+import { Monitor, Tablet, Smartphone, RefreshCw, ExternalLink, Radar, Globe, Camera } from "lucide-react";
 import { api } from "../../lib/api";
-import { Panel, Badge, Overline, cx } from "./primitives";
+import { Panel, Badge, Overline, Spinner, cx } from "./primitives";
 
 const DEVICES = [
   { id: "desktop", label: "Desktop", icon: Monitor, width: "100%" },
@@ -10,12 +10,13 @@ const DEVICES = [
   { id: "mobile", label: "Mobile", icon: Smartphone, width: "390px" },
 ];
 
-export default function PreviewView() {
+export default function PreviewView({ onCapture }) {
   const [url, setUrl] = React.useState("http://localhost:3000");
   const [src, setSrc] = React.useState("");
   const [device, setDevice] = React.useState("desktop");
   const [servers, setServers] = React.useState([]);
   const [key, setKey] = React.useState(0);
+  const [capturing, setCapturing] = React.useState(false);
   const iframeRef = React.useRef(null);
 
   const detect = React.useCallback(async () => {
@@ -27,6 +28,17 @@ export default function PreviewView() {
   const load = () => { setSrc(url); setKey((k) => k + 1); };
   const refresh = () => setKey((k) => k + 1);
   const dev = DEVICES.find((d) => d.id === device);
+
+  const capture = async () => {
+    setCapturing(true);
+    try {
+      const r = await api.previewScreenshot(url);
+      if (!r.ok) { toast.error(r.error || "Screenshot failed"); setCapturing(false); return; }
+      toast.success("Captured — opening in Visual QA");
+      onCapture?.(r.image);
+    } catch (_) { toast.error("Screenshot failed"); }
+    setCapturing(false);
+  };
 
   return (
     <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -49,6 +61,9 @@ export default function PreviewView() {
           ))}
         </div>
         <button onClick={refresh} className="h-8 w-8 flex items-center justify-center rounded-md text-slate-400 hover:bg-white/5" data-testid="preview-refresh"><RefreshCw size={14} /></button>
+        <button onClick={capture} disabled={capturing} data-testid="preview-capture-btn" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs text-white disabled:opacity-60" style={{ background: "var(--lf-accent)" }}>
+          {capturing ? <Spinner size={12} /> : <Camera size={13} />} Capture → Visual QA
+        </button>
         {src && <a href={src} target="_blank" rel="noreferrer" className="h-8 w-8 flex items-center justify-center rounded-md text-slate-400 hover:bg-white/5"><ExternalLink size={14} /></a>}
       </div>
 

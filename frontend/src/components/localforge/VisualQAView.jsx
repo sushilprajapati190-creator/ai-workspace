@@ -36,11 +36,16 @@ function Dropzone({ label, image, onFile, onClear, testid }) {
   );
 }
 
-export default function VisualQAView() {
+export default function VisualQAView({ seed }) {
   const [ref, setRef] = React.useState(null);
   const [gen, setGen] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState(null);
+
+  React.useEffect(() => {
+    if (seed?.generated) { setGen(seed.generated); setResult(null); toast("Preview screenshot loaded as 'Generated' — add a reference to compare"); }
+    if (seed?.reference) setRef(seed.reference);
+  }, [seed]);
 
   const compare = async () => {
     if (!ref || !gen) return toast.error("Upload both images");

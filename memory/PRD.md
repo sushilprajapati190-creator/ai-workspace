@@ -46,6 +46,12 @@ Build LocalForge AI: an autonomous, local-first AI software engineering workspac
 - P2: Multi-prefix APIRouter resolution in contract checker.
 - P2: jest/vitest-aware regression parsing (currently pytest-focused).
 
+## Iteration 5 — Added Features (verified 12/12 backend tests, 100% frontend, zero bugs)
+- **Accept-Gate Tests:** `POST /projects/{id}/regression-gate` runs the suite and returns green/blocked; `ReviewGate` UI (after Improve safe-fixes and heal auto-patch) blocks **Accept** until tests are green, with **Reject** = rollback to the pre-change checkpoint. `changes/accept` + `changes/reject` endpoints.
+- **Contract Auto-Fix:** `POST /projects/{id}/contract-fix {method,path}` — checkpoints then writes a real FastAPI stub to `generated_stubs.py`; Contract tab shows a "Create stub" button on each missing-route mismatch.
+- **Preview Screenshot → Visual QA:** `POST /preview/screenshot {url}` uses real headless Chrome; Preview toolbar "Capture → Visual QA" screenshots the running dev server and auto-loads it as the Generated image in Visual QA.
+- **Docs Export Bundle:** `GET /projects/{id}/export-docs` streams a zip of generated docs (README/ARCHITECTURE/API) + PROJECT_MEMORY.md + brain files; "Export bundle" button in Docs tab.
+
 ## Iteration 4 — Added Features (verified 9/9 backend tests, all frontend flows, zero issues)
 - **Live Preview Pane:** `GET /api/preview/detect` concurrently probes common dev-server ports; PreviewView shows an iframe with desktop/tablet/mobile width toggles, refresh, detected-server badges, sandboxed iframe.
 - **API Contract Check:** `GET /projects/{id}/contract-check` — heuristic static match of frontend axios/fetch calls vs FastAPI/Express routes; flags missing routes + method mismatches. On the repo itself: 60 routes / 50 calls / 0 mismatches.

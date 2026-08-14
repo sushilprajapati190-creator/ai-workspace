@@ -66,6 +66,12 @@ export const api = {
   testsDetect: (id) => http.get(`/projects/${id}/tests/detect`).then((r) => r.data),
   testsRun: (id, command) => http.post(`/projects/${id}/tests/run`, { command }).then((r) => r.data),
   previewDetect: () => http.get("/preview/detect").then((r) => r.data),
+  previewScreenshot: (url) => http.post("/preview/screenshot", { url }).then((r) => r.data),
+  contractFix: (id, method, path) => http.post(`/projects/${id}/contract-fix`, { method, path }).then((r) => r.data),
+  regressionGate: (id, command) => http.post(`/projects/${id}/regression-gate`, { command }).then((r) => r.data),
+  acceptChanges: (id, checkpoint_id) => http.post(`/projects/${id}/changes/accept`, { checkpoint_id }).then((r) => r.data),
+  rejectChanges: (id, checkpoint_id) => http.post(`/projects/${id}/changes/reject`, { checkpoint_id }).then((r) => r.data),
+  exportDocsUrl: (id) => `${API}/projects/${id}/export-docs`,
 };
 
 export function wsUrl() {
