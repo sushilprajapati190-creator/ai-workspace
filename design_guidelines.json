@@ -1,0 +1,185 @@
+{
+  "product_identity": {
+    "name": "LOCALFORGE AI v4",
+    "tagline": "Build software locally with your own AI.",
+    "category": "Autonomous Local-First AI Software Engineering Workspace",
+    "archetype": "THE PERFORMANCE PRO / SWISS HIGH-CONTRAST IDE",
+    "visual_tone": "Minimal, clean, ultra-premium, dark-mode-first, high-density, command-center IDE",
+    "design_references": ["Linear.app", "Vercel / Geist", "Raycast", "Cursor IDE", "GitHub Workspace"],
+    "forbidden_elements": [
+      "Pure white backgrounds in dark mode",
+      "Teal green (#1B93A4)",
+      "Space Grotesk font",
+      "Inter font for headings or title branding",
+      "Full-screen gradients or excessive glassmorphism glow",
+      "AI assistant emoji icons (🤖, 🧠, 💡, 🔮)",
+      "Childish bouncy animations",
+      "Oversized cards with excessive white space",
+      "Generic admin templates"
+    ]
+  },
+  "typography": {
+    "font_families": {
+      "headings": "Cabinet Grotesk, Outfit, system-ui, sans-serif",
+      "body": "IBM Plex Sans, Geist, system-ui, -apple-system, sans-serif",
+      "code_and_mono": "JetBrains Mono, Fira Code, Source Code Pro, monospace"
+    },
+    "hierarchy": {
+      "h1_workspace_title": "text-2xl sm:text-3xl font-bold tracking-tight text-slate-100",
+      "h2_section_title": "text-lg sm:text-xl font-semibold tracking-tight text-slate-100",
+      "h3_card_title": "text-sm sm:text-base font-semibold tracking-normal text-slate-200",
+      "h4_widget_label": "text-xs font-medium uppercase tracking-wider text-slate-400",
+      "body": "text-sm font-normal leading-relaxed text-slate-300",
+      "body_dense": "text-xs font-normal leading-snug text-slate-400",
+      "code": "font-mono text-xs leading-5 text-emerald-400"
+    },
+    "typesetting_rules": [
+      "Always use tight letter spacing (tracking-tight) on headings >= 20px.",
+      "Overlines, metrics tags, and status labels MUST be uppercase + text-xs + tracking-wider.",
+      "Metrics and numeric statistics MUST use tabular numbers (font-mono or tabular-nums) for horizontal alignment.",
+      "Main heading must never use Inter or Space Grotesk."
+    ]
+  },
+  "colors": {
+    "theme": "Dark Mode First",
+    "surface_ladder": {
+      "canvas_bg": "#090A0C",
+      "sidebar_bg": "#0D0E11",
+      "panel_bg": "#121418",
+      "card_bg": "#171A1F",
+      "hover_bg": "#20242C",
+      "active_bg": "#282E38",
+      "border_subtle": "rgba(255, 255, 255, 0.07)",
+      "border_active": "rgba(255, 255, 255, 0.16)"
+    },
+    "brand_and_accents": {
+      "primary_accent": "#6366F1",
+      "primary_accent_hover": "#4F46E5",
+      "emerald_online": "#10B981",
+      "amber_building": "#F59E0B",
+      "rose_offline_error": "#EF4444",
+      "cyan_model_router": "#06B6D4",
+      "violet_ai_execution": "#8B5CF6"
+    },
+    "text_colors": {
+      "primary": "#F3F4F6",
+      "secondary": "#9CA3AF",
+      "muted": "#6B7280",
+      "disabled": "#4B5563",
+      "code_highlight": "#34D399"
+    },
+    "forbidden_colors": ["#1B93A4", "#7351B7"]
+  },
+  "layout_and_density": {
+    "grid_mode": "High Density Grid (MODE B) for IDE Workspaces",
+    "spacing_scale": {
+      "tight": "gap-1.5 p-2",
+      "medium": "gap-3 p-4",
+      "relaxed": "gap-6 p-6"
+    },
+    "app_structure": {
+      "top_bar": "h-12 border-b border-[rgba(255,255,255,0.07)] bg-[#0D0E11] px-4 flex items-center justify-between z-30",
+      "left_nav_rail": "w-14 border-r border-[rgba(255,255,255,0.07)] bg-[#090A0C] flex flex-col items-center py-3 gap-2 z-20",
+      "workspace_center": "flex-1 flex flex-col min-w-0 bg-[#090A0C] overflow-hidden",
+      "right_inspector_panel": "w-80 border-l border-[rgba(255,255,255,0.07)] bg-[#0D0E11] flex flex-col shrink-0 overflow-y-auto",
+      "bottom_dock_panel": "h-64 border-t border-[rgba(255,255,255,0.07)] bg-[#0D0E11] flex flex-col shrink-0"
+    }
+  },
+  "component_guidelines": {
+    "ollama_offline_state": {
+      "style": "Banner/Modal alert with step-by-step terminal instructions",
+      "elements": [
+        "Status badge: 'Ollama Offline (localhost:11434)' in rose-500/20 badge",
+        "Command to copy: 'ollama serve' and 'ollama pull qwen2.5-coder:7b'",
+        "Action buttons: 'Retry Connection' (with spinner), 'Troubleshoot Docs', 'Demo Sandbox Mode'"
+      ]
+    },
+    "command_input": {
+      "placeholder": "What do you want to build? (e.g. 'Build a real-time CRM with SQLite and FastAPI')",
+      "mode_selector": ["Fast (qwen3:4b)", "Balanced (qwen2.5-coder:7b)", "Smart (deepseek-r1:7b)", "Production (deepseek-coder-v2:16b)"],
+      "interaction": "Monaco-inspired keymap or ⌘K action bar trigger"
+    },
+    "smart_model_router": {
+      "visualization": "Flow diagram showing Task Analysis -> Model Matrix -> Router Selection -> Live Execution",
+      "models": [
+        {"name": "qwen3:4b", "type": "Lightweight / Instant", "vram": "2.8GB", "speed": "78 t/s"},
+        {"name": "qwen2.5-coder:7b", "type": "Standard Coding", "vram": "4.8GB", "speed": "48 t/s"},
+        {"name": "qwen2.5-coder:14b", "type": "Complex Architecture", "vram": "9.2GB", "speed": "29 t/s"},
+        {"name": "deepseek-r1:7b", "type": "Reasoning & Math", "vram": "5.1GB", "speed": "42 t/s"},
+        {"name": "deepseek-coder-v2:16b", "type": "Production Engineering", "vram": "11.4GB", "speed": "22 t/s"}
+      ]
+    },
+    "code_editor": {
+      "engine": "Monaco Editor with dark theme (vs-dark / custom LocalForge theme)",
+      "features": ["Tabs bar", "Line numbers", "Minimap toggle", "Diff view with Accept/Reject buttons", "File path breadcrumbs"]
+    },
+    "audits_and_health": {
+      "categories": ["Security Vulnerabilities", "Performance Bottlenecks", "Accessibility (WCAG)", "Code Quality & Test Coverage"],
+      "severity_levels": ["Critical (Rose)", "High (Amber)", "Medium (Yellow)", "Low (Blue)", "Passed (Emerald)"]
+    }
+  },
+  "motion_and_interactions": {
+    "transitions": "transition-colors duration-150 ease-in-out, opacity 150ms ease",
+    "forbidden_transitions": "transition: all (prohibited to avoid transform glitches)",
+    "micro_interactions": [
+      "Hovering sidebar icons highlights with bg-white/10 and subtle tooltips",
+      "Active tab has a top 2px indicator bar in primary accent (#6366F1)",
+      "Agent event execution steps expand/collapse with smooth height transition",
+      "Terminal stdout streams line-by-line with auto-scroll"
+    ]
+  },
+  "accessibility_and_contrast": {
+    "apca_target": "Minimum 4.5:1 contrast ratio for body text, 3:1 for labels and secondary text",
+    "focus_states": "focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090A0C]",
+    "interactive_hovers": "Explicitly set text color on hover state (e.g. hover:bg-slate-800 hover:text-white)"
+  },
+  "testing_and_data_testid": {
+    "requirement": "Every interactive and status element MUST include data-testid attribute in kebab-case",
+    "examples": {
+      "command_input": "data-testid=\"main-build-input\"",
+      "build_mode_selector": "data-testid=\"build-mode-select\"",
+      "ollama_status_badge": "data-testid=\"ollama-status-badge\"",
+      "ollama_retry_button": "data-testid=\"ollama-retry-button\"",
+      "left_nav_projects": "data-testid=\"nav-projects-button\"",
+      "left_nav_explorer": "data-testid=\"nav-explorer-button\"",
+      "left_nav_agent": "data-testid=\"nav-agent-button\"",
+      "left_nav_audits": "data-testid=\"nav-audits-button\"",
+      "monaco_editor_container": "data-testid=\"monaco-editor-container\"",
+      "terminal_output": "data-testid=\"terminal-output-container\"",
+      "model_router_badge": "data-testid=\"model-router-badge\""
+    }
+  },
+  "image_urls": {
+    "logos": [
+      {
+        "category": "app_logo",
+        "description": "LocalForge AI Minimal Anvil/Forge Icon Logo",
+        "url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&q=80"
+      }
+    ],
+    "hero_and_previews": [
+      {
+        "category": "architecture_preview",
+        "description": "System architecture abstract dark mesh node",
+        "url": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&q=80"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Build a single-page or tabbed React application representing the complete LOCALFORGE AI v4 environment.",
+    "Implement the left navigation rail with functional view switching between Projects, Explorer, Agent, Tasks, Knowledge, Visual QA, Documentation, Git, Terminal, Audits, Model Registry/Status, and Settings.",
+    "Include a top bar showing status badges for Ollama (online/offline toggle for testing), active local model, project selector, and quick command palette trigger.",
+    "Provide a simulated Ollama Offline setup overlay/modal with full copyable instructions and a 'Retry Connection' button.",
+    "Provide interactive Monaco editor panel with diff viewer tab (before/after code changes with Accept/Reject capability).",
+    "Provide the Smart Model Router visualizer component that shows how input tasks route dynamically across installed local models (qwen3:4b, qwen2.5-coder:7b/14b, deepseek-r1:7b, deepseek-coder-v2:16b).",
+    "Provide live agent execution timeline with step breakdown, tool usage logs, and code generation diffs.",
+    "Ensure ALL interactive components contain descriptive data-testid attributes."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "anti_ai_slop_rule": "Avoid generic centered white cards, full-screen colorful gradients, or childish emojis. Use compact IDE density with 1px borders and distinct dark surfaces.",
+    "no_transparent_headers": "Do not use transparent background on popovers, dropdowns, or top navigation bars.",
+    "contrast_rule": "Ensure hover states explicitly set both background and text colors so text remains legible.",
+    "toast_notifications": "Use Sonner component at /app/frontend/src/components/ui/sonner.jsx for all toast alerts.",
+    "component_reuse": "Use existing components in /app/frontend/src/components/ui/ when building forms and modals."
+  }
+}

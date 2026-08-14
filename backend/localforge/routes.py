@@ -1,0 +1,407 @@
+"""LocalForge API router - all endpoints under /api."""
+import asyncio
+import io
+import os
+import zipfile
+from pathlib import Path
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from . import (db, ollama_client, router as mrouter, compiler, tools, audits,
+               metrics, rag, inspector, brain, agent)
+
+api = APIRouter(prefix="/api")
+
+
+# ---------- health ----------
+@api.get("/")
+def root():
+    return {"service": "LocalForge AI", "status": "ok"}
+
+
+# ---------- Ollama ----------
+@api.get("/ollama/status")
+def ollama_status():
+    return ollama_client.status()
+
+
+@api.post("/ollama/retry")
+def ollama_retry():
+    return ollama_client.status()
+
+
+@api.get("/models")
+def models():
+    st = ollama_client.status()
+    return {"available": st["available"], "models": st["models"],
+            "vision_available": st["vision_available"], "version": st["version"]}
+
+
+# ---------- Router preview ----------
+class RouteReq(BaseModel):
+    request: str
+    mode: str = "BALANCED"
+    has_image: bool = False
+
+
+@api.post("/router/preview")
+def route_preview(body: RouteReq):
+    st = ollama_client.status()
+    avail = [m["name"] for m in st["models"]]
+    vision = [m["name"] for m in st["models"] if m["capabilities"]["vision"]]
+    return mrouter.route(body.request, body.mode, body.has_image, 0, avail, vision)
+
+
+@api.get("/router/history")
+def route_history():
+    rows = db.query("SELECT task_type, model, AVG(success) success_rate, COUNT(*) runs,"
+                    " AVG(latency_ms) avg_latency FROM router_history GROUP BY task_type, model")
+    return {"history": rows}
+
+
+# ---------- Prompt compiler ----------
+class CompileReq(BaseModel):
+    request: str
+
+
+@api.post("/prompt/compile")
+def prompt_compile(body: CompileReq):
+    return compiler.compile_prompt(body.request)
+
+
+# ---------- Projects ----------
+class ProjectReq(BaseModel):
+    name: str
+    path: str = "."
+    description: str = ""
+
+
+@api.post("/projects")
+def create_project(body: ProjectReq):
+    pid = db.new_id()
+    insp = inspector.inspect(body.path)
+    db.execute(
+        "INSERT INTO projects (id, name, path, description, framework, language, meta, created_at, updated_at)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
+        (pid, body.name, body.path, body.description,
+         ", ".join(insp.get("frameworks", [])), insp.get("primary_language"),
+         db.dumps(insp), db.now_iso(), db.now_iso()))
+    return get_project(pid)
+
+
+@api.get("/projects")
+def list_projects():
+    rows = db.query("SELECT id, name, path, description, framework, language, created_at FROM projects ORDER BY created_at DESC")
+    return {"projects": rows}
+
+
+@api.get("/projects/{pid}")
+def get_project(pid: str):
+    row = db.query_one("SELECT * FROM projects WHERE id=?", (pid,))
+    if not row:
+        return {"error": "not found"}
+    row["meta"] = db.loads(row.get("meta"), {})
+    return row
+
+
+@api.delete("/projects/{pid}")
+def delete_project(pid: str):
+    db.execute("DELETE FROM projects WHERE id=?", (pid,))
+    db.execute("DELETE FROM index_chunks WHERE project_id=?", (pid,))
+    return {"deleted": pid}
+
+
+@api.get("/projects/{pid}/inspect")
+def project_inspect(pid: str):
+    p = get_project(pid)
+    return inspector.inspect(p.get("path", "."))
+
+
+@api.get("/projects/{pid}/codebase-map")
+def project_map(pid: str):
+    p = get_project(pid)
+    return inspector.codebase_map(p.get("path", "."))
+
+
+@api.get("/projects/{pid}/brain")
+def project_brain(pid: str):
+    p = get_project(pid)
+    return brain.read_brain(p.get("path", "."))
+
+
+@api.post("/projects/{pid}/brain/init")
+def project_brain_init(pid: str):
+    p = get_project(pid)
+    spec = None
+    return brain.init_brain(p.get("path", "."), p.get("name", "project"), spec)
+
+
+@api.get("/projects/{pid}/health")
+def project_health(pid: str):
+    p = get_project(pid)
+    return audits.project_health(p.get("path", "."))
+
+
+@api.post("/projects/{pid}/index")
+def project_index(pid: str):
+    p = get_project(pid)
+    return rag.index_project(pid, p.get("path", "."))
+
+
+class SearchReq(BaseModel):
+    query: str
+
+
+@api.post("/projects/{pid}/search")
+def project_search(pid: str, body: SearchReq):
+    return {"results": rag.search(pid, body.query)}
+
+
+@api.get("/projects/{pid}/memory")
+def project_memory(pid: str):
+    rows = db.query("SELECT id, kind, mkey, content, meta, ts FROM memory WHERE project_id=? ORDER BY ts DESC LIMIT 100", (pid,))
+    for r in rows:
+        r["meta"] = db.loads(r.get("meta"), {})
+    return {"memory": rows}
+
+
+@api.get("/projects/{pid}/export")
+def project_export(pid: str):
+    p = get_project(pid)
+    base = tools._safe(p.get("path", "."))
+    buf = io.BytesIO()
+    skip = {"node_modules", ".git", "__pycache__", "dist", "build", ".venv", "venv"}
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for rootd, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in skip]
+            for f in files:
+                fp = Path(rootd) / f
+                if f in (".env",):
+                    continue
+                try:
+                    z.write(fp, str(fp.relative_to(base)))
+                except Exception:
+                    pass
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{p.get("name","project")}.zip"'})
+
+
+# ---------- Files ----------
+class PathReq(BaseModel):
+    path: str = "."
+    depth: int = 1
+
+
+@api.post("/files/list")
+def files_list(body: PathReq):
+    try:
+        return tools.list_directory(body.path, body.depth)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@api.post("/files/read")
+def files_read(body: PathReq):
+    try:
+        return tools.read_file(body.path)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+class WriteReq(BaseModel):
+    path: str
+    content: str
+
+
+@api.post("/files/write")
+def files_write(body: WriteReq):
+    try:
+        return tools.write_file(body.path, body.content)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+class FSearchReq(BaseModel):
+    query: str
+    path: str = "."
+
+
+@api.post("/files/search")
+def files_search(body: FSearchReq):
+    try:
+        return tools.search_files(body.query, body.path)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+# ---------- Terminal ----------
+class CmdReq(BaseModel):
+    command: str
+    cwd: str = "."
+    timeout: int = 60
+
+
+@api.post("/terminal/run")
+def terminal_run(body: CmdReq):
+    try:
+        return tools.run_command(body.command, body.cwd, min(body.timeout, 120))
+    except ValueError as e:
+        return {"error": str(e), "exit_code": None, "blocked": True}
+
+
+# ---------- Git ----------
+@api.get("/git/status")
+def git_status(cwd: str = Query(".")):
+    return tools.git_status(cwd)
+
+
+@api.get("/git/diff")
+def git_diff(cwd: str = Query("."), file: str = Query(None)):
+    return tools.git_diff(cwd, file)
+
+
+@api.get("/git/log")
+def git_log(cwd: str = Query("."), n: int = Query(15)):
+    return tools.git_log(cwd, n)
+
+
+# ---------- Audits ----------
+class AuditReq(BaseModel):
+    path: str = "."
+    category: str = "all"
+
+
+@api.post("/audits/run")
+def audits_run(body: AuditReq):
+    try:
+        return audits.run_audit(body.path, body.category)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+# ---------- Metrics ----------
+@api.get("/metrics/system")
+def metrics_system():
+    return metrics.system_metrics()
+
+
+# ---------- Benchmark ----------
+class BenchReq(BaseModel):
+    models: list = []
+    task: str = "Write a Python function that returns the nth Fibonacci number."
+
+
+@api.post("/benchmark/run")
+def benchmark_run(body: BenchReq):
+    st = ollama_client.status()
+    if not st["available"]:
+        return {"available": False,
+                "reason": f"Ollama offline at {st['endpoint']}. Start it to run real benchmarks.",
+                "instructions": ["ollama serve", "ollama pull qwen2.5-coder:7b"]}
+    targets = body.models or [m["name"] for m in st["models"]][:3]
+    results = []
+    for m in targets:
+        try:
+            gen = ollama_client.generate(m, body.task, timeout=120)
+            db.execute(
+                "INSERT INTO benchmark_results (id, model, task, latency_ms, tokens_per_sec, tokens, success, ts)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                (db.new_id(), m, "bench", gen["total_time_s"] * 1000,
+                 gen["tokens_per_sec"], gen["output_tokens"], 1, db.now_iso()))
+            results.append({"model": m, "success": True,
+                            "latency_s": gen["total_time_s"],
+                            "tokens_per_sec": gen["tokens_per_sec"],
+                            "output_tokens": gen["output_tokens"]})
+        except Exception as e:
+            results.append({"model": m, "success": False, "error": str(e)})
+    return {"available": True, "results": results}
+
+
+@api.get("/benchmark/history")
+def benchmark_history():
+    rows = db.query("SELECT model, task, latency_ms, tokens_per_sec, tokens, success, ts"
+                    " FROM benchmark_results ORDER BY ts DESC LIMIT 50")
+    return {"results": rows}
+
+
+# ---------- Agent ----------
+class AgentReq(BaseModel):
+    request: str
+    mode: str = "BALANCED"
+    project_id: str = None
+    has_image: bool = False
+
+
+@api.post("/agent/run")
+def agent_run(body: AgentReq):
+    project = get_project(body.project_id) if body.project_id else None
+    if project and "error" in project:
+        project = None
+    run_id = agent.create_run(body.project_id, body.request, body.mode)
+    report = agent.run_pipeline(run_id, project, body.request, body.mode, body.has_image)
+    events = db.query("SELECT seq, type, title, detail, status, ts FROM agent_events WHERE run_id=? ORDER BY seq", (run_id,))
+    for e in events:
+        e["detail"] = db.loads(e.get("detail"), {})
+    return {"run_id": run_id, "report": report, "events": events}
+
+
+@api.get("/agent/runs")
+def agent_runs():
+    rows = db.query("SELECT id, project_id, request, mode, model, status, created_at FROM agent_runs ORDER BY created_at DESC LIMIT 30")
+    return {"runs": rows}
+
+
+@api.get("/agent/runs/{run_id}")
+def agent_run_detail(run_id: str):
+    run = db.query_one("SELECT * FROM agent_runs WHERE id=?", (run_id,))
+    if not run:
+        return {"error": "not found"}
+    run["report"] = db.loads(run.get("report"), {})
+    events = db.query("SELECT seq, type, title, detail, status, ts FROM agent_events WHERE run_id=? ORDER BY seq", (run_id,))
+    for e in events:
+        e["detail"] = db.loads(e.get("detail"), {})
+    return {"run": run, "events": events}
+
+
+@api.websocket("/ws/agent")
+async def ws_agent(ws: WebSocket):
+    await ws.accept()
+    try:
+        req = await ws.receive_json()
+        project_id = req.get("project_id")
+        project = get_project(project_id) if project_id else None
+        if project and "error" in project:
+            project = None
+        run_id = agent.create_run(project_id, req.get("request", ""), req.get("mode", "BALANCED"))
+        await ws.send_json({"type": "run.started", "run_id": run_id})
+        loop = asyncio.get_event_loop()
+        queue: asyncio.Queue = asyncio.Queue()
+
+        def cb(ev):
+            loop.call_soon_threadsafe(queue.put_nowait, ev)
+
+        task = loop.run_in_executor(
+            None, agent.run_pipeline, run_id, project, req.get("request", ""),
+            req.get("mode", "BALANCED"), req.get("has_image", False), cb)
+        while not task.done() or not queue.empty():
+            try:
+                ev = await asyncio.wait_for(queue.get(), timeout=0.25)
+                await ws.send_json({"type": "event", "event": ev})
+            except asyncio.TimeoutError:
+                pass
+        await ws.send_json({"type": "run.completed", "run_id": run_id})
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        try:
+            await ws.send_json({"type": "error", "error": str(e)})
+        except Exception:
+            pass
+    finally:
+        try:
+            await ws.close()
+        except Exception:
+            pass
